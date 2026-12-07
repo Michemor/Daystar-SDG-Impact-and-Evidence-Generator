@@ -269,7 +269,6 @@ export default function ReportsPage() {
       setSdgData(newSdgData)
     }
     loadAllSdgData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // If you want to keep lazy loading on expand, you can keep the old loadSdgData function and call it in handleToggleSdg

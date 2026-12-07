@@ -1,222 +1,102 @@
-# Daystar SDG Impact and Evidence Dashboard
+# Daystar SDG Impact Dashboard
 
-## About
+A portfolio project exploring how a university can organize research and project evidence around the United Nations Sustainable Development Goals (SDGs). It pairs a React dashboard with a Django REST API and a relational data model for projects, publications, departments, researchers, SDGs, and classifications.
 
-The Daystar SDG Impact Dashboard & Evidence Generator is an automated platform that tracks and communicates the university’s progress toward the UN Sustainable Development Goals. By analyzing research, curriculum, and community activities, it generates real-time indicators and longitudinal data to benchmark performance against other institutions. Ultimately, the system simplifies strategic planning and reporting by providing one-click, evidence-based reports for donors and accreditation bodies.
+## What is included
 
-## Features
+- React 18, Vite, React Router, Tailwind CSS, and Recharts dashboard UI.
+- Django REST Framework API and PostgreSQL-oriented data model.
+- SDG classification services and report-generation code.
+- Render deployment guidance for the API and Vercel guidance for the static frontend.
 
-• Automated SDG classification of projects and publications
+## Technology
 
-• Real-time impact metrics and visualizations
+| Area | Technology |
+| --- | --- |
+| Frontend | React, Vite, JavaScript, Tailwind CSS |
+| API | Python, Django, Django REST Framework |
+| Data | PostgreSQL in production; SQLite is configured for local development |
+| Hosting | Vercel (frontend), Render (API and PostgreSQL) |
 
-• Drill-down views linking SDGs to specific activities
+## Run locally
 
-• Exportable reports for accreditation and donor reporting
+Use Python 3.12 and Node.js 22 or newer.
 
-## Tech Stack
+### Backend
 
-- **Frontend:** React.js / Vite
-- **Backend:** Django / Django REST Framework
-- **Database:** PostgreSQL (configurable)
+In PowerShell:
 
-## Development
-
-### Install dependencies
-
-```bash
-# Frontend
-cd sdg-impact-dashboard
-npm install
-
-# Backend API (Django)
-cd ../backend
-pip install -r requirements.txt
-```
-
-### Run the stack locally
-
-```bash
-# Terminal 1 - start the Django API (default port 8000)
+```powershell
 cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 python manage.py migrate
 python manage.py runserver
+```
 
-# Terminal 2 - start the Vite dev server
+Set `SECRET_KEY` and, if desired, `DATABASE_URL` in `backend/.env`. Without `DATABASE_URL`, local settings use SQLite. Do not commit `.env`.
+
+### Frontend
+
+In a second terminal:
+
+```powershell
 cd sdg-impact-dashboard
+npm ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 npm run dev
 ```
 
-Set `VITE_API_BASE_URL` in your environment to point to the Django backend (e.g., `http://localhost:8000/api`).
+Open the Vite URL printed in the terminal (normally `http://localhost:5173`). In development, the Vite server proxies `/api` requests to `http://127.0.0.1:8000`. Set `VITE_API_BASE_URL` in `sdg-impact-dashboard/.env` to override that default.
 
-## Application features
+## Build and checks
 
-- Reports page with exportable PDF and CSV views, plus SDG-level drill-down to projects and publications.
-- Record metadata panel that surfaces linked departments, researchers, and SDGs.
-- Add Project/Publication form with client and server validation, automatic SDG, department, and researcher linkage.
-
-## Getting Started
-
-### Prerequisites
-
-Before running the dashboard, ensure you have the following installed:
-
-- **Node.js** (v18 or higher) - [Download](https://nodejs.org/)
-- **npm** (comes with Node.js)
-- **Python** (v3.10 or higher) - [Download](https://python.org/)
-- **pip** (comes with Python)
-- **Git** - [Download](https://git-scm.com/)
-
-### Installation
-
-#### 1. Clone the Repository
-
-```bash
-git clone <repository-url>
-cd "SDG Frontend"
-```
-
-#### 2. Install Frontend Dependencies
-
-```bash
+```powershell
 cd sdg-impact-dashboard
-npm install
-```
-
-#### 3. Install Backend (Django) Dependencies
-
-```bash
-cd ../backend
-pip install -r requirements.txt
-```
-
-#### 4. Set Up the Database
-
-```bash
-cd backend
-python manage.py migrate
-```
-
-#### 5. (Optional) Create a Superuser
-
-```bash
-python manage.py createsuperuser
-```
-
-### Running the Application
-
-You need to run **both** the Django backend and the frontend development server.
-
-#### Step 1: Start the Django Backend
-
-Open a terminal and run:
-
-```bash
-cd backend
-python manage.py runserver
-```
-
-The Django API will start on **http://localhost:8000**
-
-#### Step 2: Start the Frontend Development Server
-
-Open a **new terminal** and run:
-
-```bash
-cd sdg-impact-dashboard
-npm run dev
-```
-
-The frontend will start on **http://localhost:5173** (or the next available port)
-
-#### Step 3: Access the Dashboard
-
-Open your browser and navigate to:
-
-```
-http://localhost:5173
-```
-
-To access the Django admin panel, go to **http://localhost:8000/admin**
-
-### Quick Start (Summary)
-
-```bash
-# Terminal 1 - Start Django Backend
-cd backend
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
-
-# Terminal 2 - Start Frontend
-cd sdg-impact-dashboard
-npm install
-npm run dev
-```
-
-### Environment Variables
-
-#### Frontend
-
-| Variable | Description | Default |
-| -------- | ----------- | ------- |
-| `VITE_API_BASE_URL` | Base URL for the Django API | `http://localhost:8000/api` |
-
-#### Backend (Django)
-
-Create a `.env` file in the `backend/` directory:
-
-| Variable | Description | Example |
-| -------- | ----------- | ------- |
-| `SECRET_KEY` | Django secret key | `your-secret-key` |
-| `DEBUG` | Debug mode | `True` |
-| `DATABASE_URL` | Database connection string | `postgres://user:pass@localhost/dbname` |
-
-### Project Structure
-
-```
-SDG Frontend/
-├── sdg-impact-dashboard/    # React/Vite frontend application
-│   ├── src/
-│   │   ├── components/      # Reusable UI components
-│   │   ├── pages/           # Page components (Dashboard, Projects, Reports, etc.)
-│   │   ├── services/        # API client and data services
-│   │   └── data/            # Mock data and static assets
-│   └── package.json
-├── backend/                 # Django REST API backend
-│   ├── daystar_sdg/         # Django project settings
-│   ├── impact_tracker/      # Main Django app (models, views, serializers)
-│   ├── services/            # SDG classifier and business logic
-│   └── requirements.txt
-└── README.md
-```
-
-### Troubleshooting
-
-| Issue | Solution |
-| ----- | -------- |
-| `npm install` fails | Ensure Node.js v18+ is installed. Try deleting `node_modules` and `package-lock.json`, then run `npm install` again. |
-| `pip install` fails | Ensure Python 3.10+ is installed. Try using a virtual environment: `python -m venv venv` then activate it. |
-| API connection error | Make sure the Django server is running on port 8000 before starting the frontend. |
-| Database errors | Run `python manage.py migrate` to apply all migrations. |
-| Port already in use | Kill the process using the port or change the port (e.g., `python manage.py runserver 8001`). |
-| CORS errors | Ensure `django-cors-headers` is configured in `settings.py` and the frontend URL is allowed. |
-
-### Building for Production
-
-```bash
-# Build the frontend
-cd sdg-impact-dashboard
+npm run lint
 npm run build
-
-# The built files will be in the dist/ folder
-npm run preview  # Preview the production build locally
 ```
 
-### Authors
+```powershell
+cd backend
+python manage.py check
+python manage.py test
+```
 
-Michelle Jemator | [GitHub](https://github.com/Michemor) | Frontend
-Vivian Njoroge | [Github](https://github.com/Vivnjoroge) | Frontend
-Cathy Matu | [Github](https://github.com/Cathy-matu) | Backend
-Raphael Osindi | [Github](https://github.com/raphael4008) | Backend
+Vite writes the production frontend to `sdg-impact-dashboard/dist/`.
 
+## Hosting
+
+- **Frontend:** Import the repository in Vercel; set the root directory to `sdg-impact-dashboard`, the build command to `npm run build`, and the output directory to `dist`. Configure `VITE_API_BASE_URL` to your deployed API base URL, ending in `/api`. The included Vercel rewrite supports React Router page refreshes.
+- **Backend:** Deploy the root `backend/` Django project to Render with PostgreSQL. Set `SECRET_KEY`, `DATABASE_URL`, `DEBUG=False`, and `CORS_ALLOWED_ORIGINS` for the deployed frontend origin. The Render build/start commands and environment notes are in [RENDER_GUIDE.md](./RENDER_GUIDE.md).
+
+## Current integration status
+
+The frontend compiles, but it is not yet a verified end-to-end deployment. The UI currently requests routes such as `/api/activities/`, `/api/sdg/`, `/api/reports/summary/`, and `/api/token/`; the retained Django backend exposes a different API contract, including `/api/projects/`, `/api/publications/`, `/api/sdgs/`, analytics routes, and no JWT token route. Aligning the API contract and authentication is required before claiming that all dashboard pages work against the backend.
+
+Some dashboard visualizations also contain presentation/demo values rather than metrics backed by the API. Treat them as illustrative until connected to verified data.
+
+## Repository layout
+
+```text
+backend/                 Django project and impact_tracker app
+sdg-impact-dashboard/    React/Vite frontend
+.github/workflows/       Continuous integration
+RENDER_GUIDE.md          Render and Vercel deployment notes
+```
+
+## Security and data
+
+- Keep `.env` files and production credentials out of Git; use hosting-provider environment variables.
+- Use PostgreSQL for deployed data. A local SQLite database is development data, not a production backup.
+- Do not publish real personal, institutional, or research data in a public demo.
+
+## Contributors
+
+- Michelle Jemator — Frontend
+- Vivian Njoroge — Frontend
+- Cathy Matu — Backend
+- Raphael Osindi — Backend

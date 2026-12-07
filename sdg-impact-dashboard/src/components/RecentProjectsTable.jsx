@@ -1,6 +1,3 @@
-import { useState, useEffect } from 'react'
-import { fetchRecentProjects } from '../services/apiClient'
-
 export default function RecentProjectsTable({ activities }) {
 
   if (!activities || activities.length === 0) {

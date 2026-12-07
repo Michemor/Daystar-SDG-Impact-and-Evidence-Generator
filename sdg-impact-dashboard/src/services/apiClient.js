@@ -1,5 +1,13 @@
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sdg-backend-509p.onrender.com/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.DEV ? '/api' : '')
+
+const getApiUrl = (path) => {
+  if (!API_BASE_URL) {
+    throw new Error('Set VITE_API_BASE_URL to the deployed API URL.')
+  }
+  return `${API_BASE_URL.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`
+}
 
 
 // Token state (sync with localStorage)
@@ -13,7 +21,7 @@ export const clearTokens = () => {
 };
 
 export const login = async (username, password) => {
-  const response = await fetch(`${API_BASE_URL}/token/`, {
+  const response = await fetch(getApiUrl('/token/'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password })
@@ -39,7 +47,7 @@ const request = async (path, options = {}) => {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(getApiUrl(path), {
     ...options,
     headers,
   })
@@ -100,10 +108,9 @@ export const fetchSDGActivities = async (sdgNumber) => {
 // use this to display SDG summary data on dashboard and SDG detail pages
 export const fetchSDGSummary = async (sdgNumber) => {
   const response = await request(`/sdg/${sdgNumber}/summary/`)
-  console.log('SDG Summary Response:', response)
   return response
 }
-` `
+
 export const fetchDashboardSummary = async () => {
   const response = await request('/reports/summary/')
   return response

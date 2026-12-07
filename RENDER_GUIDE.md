@@ -1,53 +1,67 @@
-# Deploying Daystar SDG Backend to Render
+# Hosting the SDG Impact Dashboard
 
-This guide will walk you through deploying your Django backend to Render using the configuration files we've created.
+The frontend is a static Vite app hosted on Vercel. The Django API and PostgreSQL database are hosted on Render.
 
-## 1. Prerequisites
+> **Integration caveat:** the current frontend API paths and authentication flow do not match the retained Django API. Hosting the services does not by itself make every dashboard screen functional. See [Current integration status](./README.md#current-integration-status) before presenting the deployment as a working end-to-end demo.
 
-- You have a [Render account](https://render.com/).
-- Your code is pushed to a GitHub repository.
+## Render: Django API
 
-## 2. Configuration Files
+Create a PostgreSQL database and a Python web service in the same region. Connect the repository and leave **Root Directory** blank.
 
-We have added the following files to your project:
+| Setting | Value |
+| --- | --- |
+| Build command | `pip install -r requirements.txt && python backend/manage.py collectstatic --noinput` |
+| Pre-deploy command | `python backend/manage.py migrate --noinput` |
+| Start command | `gunicorn --chdir backend daystar_sdg.wsgi:application --bind 0.0.0.0:$PORT` |
+| Python version | `3.12.13` |
 
-- **`render.yaml`**: This is a Blueprint that tells Render how to build and run your app. It defines:
-  - A **Web Service** for your Django app.
-  - A **PostgreSQL Database** (Recommended over SQLite).
-- **`build.sh`**: A script that runs during deployment to install dependencies, collect static files, and migrate the database.
-- **`requirements.txt`**: Updated to include `gunicorn`, the production web server.
+Set these environment variables on the Render service:
 
-## 3. Deployment Steps
+| Variable | Value |
+| --- | --- |
+| `SECRET_KEY` | Generate a unique secret in Render |
+| `DEBUG` | `False` |
+| `DATABASE_URL` | Internal connection URL for the Render PostgreSQL database |
+| `CORS_ALLOWED_ORIGINS` | Your Vercel site origin, such as `https://your-dashboard.vercel.app` |
 
-1.  **Dashboard**: Go to your [Render Dashboard](https://dashboard.render.com/).
-2.  **New Blueprint**: Click **New +** and select **Blueprint**.
-3.  **Connect Repo**: Connect the GitHub repository containing your backend code.
-4.  **Service Name**: Give your blueprint a name (e.g., `daystar-sdg`).
-5.  **Apply**: Click **Apply**. Render will automatically detect the `render.yaml` file.
-6.  **Review**: You will see the resources being created (Web Service & Database). Click **Create New Resources**.
+The Django settings read `RENDER_EXTERNAL_HOSTNAME` automatically. If you use a custom API domain, add its host to `ALLOWED_HOSTS`.
 
-## 4. SQLite vs. PostgreSQL
+## Vercel: React frontend
 
-> [!WARNING]
-> **Why not SQLite?**
-> Render web services run on ephemeral instances. This means every time you deploy or the service restarts, the filesystem is wiped clean. If you use SQLite, **you will lose all your data** (users, potential impact data, etc.) on every restart.
+Import the repository, then set:
 
-We have configured `render.yaml` to provision a **PostgreSQL** database for you. This is a persistent database service that will keep your data safe even when the web service restarts.
+| Setting | Value |
+| --- | --- |
+| Root directory | `sdg-impact-dashboard` |
+| Framework preset | Vite |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| Environment variable | `VITE_API_BASE_URL=https://your-api.onrender.com/api` |
 
-## 5. Environment Variables
+Add the API variable to Production and any Preview environments that you use, then redeploy. The `vercel.json` rewrite supports direct navigation to React Router routes. Use the backend's actual public URL, not a local address.
 
-The `render.yaml` automatically sets up:
-- `DATABASE_URL`: Links your app to the new Postgres DB.
-- `SECRET_KEY`: Generates a secure key.
-- `DEBUG`: Sets to `False` for production.
+## Local development
 
-## 6. Verifying Deployment
+Start Django from the `backend` directory:
 
-Once the deployment is marked as **Live** in the Render dashboard:
-1.  Copy the URL of your new web service (e.g., `https://daystar-sdg-backend.onrender.com`).
-2.  Test the API endpoints (e.g., `/api/`).
+```powershell
+python manage.py migrate
+python manage.py runserver
+```
 
-## Troubleshooting
+In another terminal, start Vite from `sdg-impact-dashboard`:
 
-- **Build Failed**: Check the Logs tab for errors. Common issues are missing dependencies in `requirements.txt`.
-- **Database Connection Error**: Ensure the `DATABASE_URL` is correctly being read in `settings.py` (we verified this code exists).
+```powershell
+npm ci
+npm run dev
+```
+
+Vite proxies `/api` to `http://127.0.0.1:8000`. Configure `VITE_API_BASE_URL` to override the proxy. The `.env.example` files document the frontend and backend settings.
+
+## Data and files
+
+- Use PostgreSQL for deployed data; Render instance filesystems are not a durable database.
+- Back up and test any SQLite-to-PostgreSQL data transfer before production use.
+- Uploaded evidence is stored on the backend filesystem and requires persistent object/file storage for production.
+- PDF/report generation may depend on native libraries that need to be installed in the hosting environment.
+- Use approved, non-sensitive sample data in public portfolio deployments.
