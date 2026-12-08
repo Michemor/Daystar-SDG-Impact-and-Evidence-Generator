@@ -33,3 +33,5 @@ thumb
 sketch
 
 *.env
+/test-results/
+/playwright-report/

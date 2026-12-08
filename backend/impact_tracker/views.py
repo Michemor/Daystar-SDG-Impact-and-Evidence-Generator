@@ -1,4 +1,7 @@
 from rest_framework import viewsets, status, permissions
+from rest_framework.exceptions import ValidationError
+from rest_framework.filters import SearchFilter
+from django.contrib.contenttypes.models import ContentType
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
@@ -18,50 +21,85 @@ from .serializers import (
     PublicationSerializer,
     SDGClassificationSerializer,
     SDGSerializer,
+    PublicProjectSerializer,
+    PublicPublicationSerializer,
+    PublicResearcherSerializer,
 )
+
+
+class StaffWrites(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.method in permissions.SAFE_METHODS or request.user.is_staff
+
+
+class PublishedViewSet(viewsets.ModelViewSet):
+    permission_classes = [StaffWrites]
+
+    def get_serializer_class(self):
+        if not self.request.user.is_staff:
+            return self.public_serializer_class
+        return self.serializer_class
+
+
+class ImpactViewSet(PublishedViewSet):
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.request.method in permissions.SAFE_METHODS:
+            queryset = queryset.filter(is_published=True)
+        return filter_impact_goal(queryset, self.request.query_params.get("sdg"))
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [StaffWrites]
 
 
-class ResearcherViewSet(viewsets.ModelViewSet):
-    queryset = Researcher.objects.all()
+class ResearcherViewSet(PublishedViewSet):
+    queryset = Researcher.objects.order_by("pk")
     serializer_class = ResearcherSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    public_serializer_class = PublicResearcherSerializer
     filter_backends = [DjangoFilterBackend]
-    filterset_fields = ["department", "email"]
+    @property
+    def filterset_fields(self):
+        return ["department", "email"] if self.request.user.is_staff else ["department"]
 
 
-class ProjectViewSet(viewsets.ModelViewSet):
-    queryset = Project.objects.all()
+class ProjectViewSet(ImpactViewSet):
+    queryset = Project.objects.select_related("department", "principal_investigator").order_by("-created_at", "-pk")
     serializer_class = ProjectSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
-    filter_backends = [DjangoFilterBackend]
+    public_serializer_class = PublicProjectSerializer
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    search_fields = ["title", "abstract", "principal_investigator__first_name", "principal_investigator__last_name"]
     filterset_fields = ["department", "status", "year"]
 
-
-class PublicationViewSet(viewsets.ModelViewSet):
-    queryset = Publication.objects.all()
+class PublicationViewSet(ImpactViewSet):
+    queryset = Publication.objects.select_related("department").prefetch_related("authors").order_by("-created_at", "-pk")
     serializer_class = PublicationSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
-    filter_backends = [DjangoFilterBackend]
+    public_serializer_class = PublicPublicationSerializer
+    filter_backends = [DjangoFilterBackend, SearchFilter]
+    search_fields = ["title", "abstract", "doi", "journal_name", "raw_metadata__authors"]
     filterset_fields = ["department", "type", "year"]
+
+def filter_impact_goal(queryset, goal):
+    if goal is None:
+        return queryset
+    if goal not in {str(sdg) for sdg in range(1, 18)}:
+        raise ValidationError({"sdg": "Enter an SDG number from 1 to 17."})
+    entity_type = ContentType.objects.get_for_model(queryset.model)
+    tags = SDGClassification.objects.filter(content_type=entity_type, sdg_id=goal)
+    return queryset.filter(pk__in=tags.values("object_id"))
 
 
 class SDGViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = SDG.objects.all()
+    queryset = SDG.objects.order_by("pk")
     serializer_class = SDGSerializer
 
 
 class SDGClassificationViewSet(viewsets.ModelViewSet):
     queryset = SDGClassification.objects.all()
     serializer_class = SDGClassificationSerializer
-    permission_classes = [
-        permissions.IsAuthenticated
-    ]  # Only logged in users can validate
+    permission_classes = [permissions.IsAdminUser]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ["sdg", "is_validated", "method"]
 

@@ -1,129 +1,56 @@
-import { X, Calendar, Building, Users, Target } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { X } from 'lucide-react'
 
-export default function RecordDetail({ record, loading, error, onClose }) {
-  if (loading) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-8">
-          <div className="flex items-center gap-3">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-            <span className="text-gray-600">Loading record...</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
+export default function RecordDetail({ record, onClose }) {
+  const dialog = useRef(null)
 
-  if (error) {
-    return (
-      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-8 max-w-md">
-          <p className="text-red-600 mb-4">{error}</p>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-          >
-            Close
-          </button>
-        </div>
-      </div>
-    )
-  }
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => { element.close() }
+  }, [])
 
-  if (!record) return null
+  const source = /^https?:\/\//i.test(record.url) ? record.url : null
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 flex items-start justify-between">
-          <div>
-            <span className="inline-block px-2 py-0.5 bg-white/20 text-white text-xs rounded mb-2">
-              {record.type === 'project' ? 'Project' : 'Publication'}
-            </span>
-            <h2 className="text-xl font-semibold text-white">{record.title}</h2>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5 text-white" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto max-h-[calc(90vh-100px)]">
-          {/* Description */}
-          <div className="mb-6">
-            <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-2">
-              Description
-            </h3>
-            <p className="text-gray-700">{record.description || 'No description available.'}</p>
-          </div>
-
-          {/* Meta Info */}
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Calendar className="w-5 h-5 text-blue-600" />
-              <div>
-                <p className="text-xs text-gray-500">Year</p>
-                <p className="font-medium text-gray-800">{record.year}</p>
-              </div>
+    <dialog ref={dialog} aria-labelledby="record-title"
+      onCancel={event => { event.preventDefault(); onClose() }}
+      className="m-auto max-h-[90vh] w-[min(42rem,calc(100%-2rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50">
+      <header className="flex items-start justify-between gap-4 bg-blue-700 p-5 text-white">
+        <h2 id="record-title" className="text-xl font-semibold">{record.title}</h2>
+        <button type="button" onClick={onClose} aria-label="Close record" className="rounded p-1 hover:bg-white/20"><X /></button>
+      </header>
+      <div className="space-y-5 p-5">
+        <p className="text-gray-700">{record.description || 'No abstract or description available.'}</p>
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          {[
+            ['Author', record.lead_author_name],
+            ['Year', record.year],
+            ['Department', record.department?.name],
+            ['DOI', record.doi],
+          ].filter(([, value]) => value).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-gray-600">{label}</dt>
+              <dd className="break-words font-medium">{value}</dd>
             </div>
-            <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-              <Building className="w-5 h-5 text-amber-600" />
-              <div>
-                <p className="text-xs text-gray-500">Department</p>
-                <p className="font-medium text-gray-800">{record.department?.name || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* SDGs */}
-          {record.sdgs?.length > 0 && (
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-3">
-                <Target className="w-5 h-5 text-green-600" />
-                <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
-                  Linked SDGs
-                </h3>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {record.sdgs.map((sdg) => (
-                  <span
-                    key={sdg.id}
-                    className="px-3 py-1.5 bg-blue-100 text-blue-800 rounded-lg text-sm font-medium"
-                  >
-                    {sdg.code}: {sdg.title}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Researchers */}
-          {record.researchers?.length > 0 && (
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <Users className="w-5 h-5 text-purple-600" />
-                <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">
-                  Researchers / Authors
-                </h3>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {record.researchers.map((researcher) => (
-                  <span
-                    key={researcher.id}
-                    className="px-3 py-1.5 bg-purple-100 text-purple-800 rounded-lg text-sm font-medium"
-                  >
-                    {researcher.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+          ))}
+        </dl>
+        {source && <a href={source} className="text-sm font-medium text-blue-700 underline" target="_blank" rel="noreferrer">
+          View original source
+        </a>}
+        <section aria-label="SDG classifications">
+          <h3 className="mb-2 font-semibold">SDG classifications</h3>
+          {record.sdgs.length ? <ul className="space-y-2">
+            {record.sdgs.map(goal => (
+              <li key={goal.id} className="rounded-lg border border-gray-200 p-3 text-sm">
+                <p className="font-medium">{goal.code} {goal.title}</p>
+                <p className="text-gray-600">{goal.reviewed ? 'Staff reviewed' : 'Suggested'}</p>
+                {goal.evidence && <p className="mt-1 text-gray-700">{goal.evidence}</p>}
+              </li>
+            ))}
+          </ul> : <p className="text-sm text-gray-600">No SDG classifications recorded.</p>}
+        </section>
       </div>
-    </div>
+    </dialog>
   )
 }

@@ -26,6 +26,7 @@ export default function AddEntryPage() {
   const [form, setForm] = useState(initialFormState)
   const [errors, setErrors] = useState({})
   const [status, setStatus] = useState('idle') // idle, classifying, classified, submitting, success, error
+  const fieldsLocked = ['classifying', 'classified', 'submitting', 'success'].includes(status)
   const [classificationResult, setClassificationResult] = useState(null)
   const [userAgreed, setUserAgreed] = useState(null) // null, true, false
   const [serverMessage, setServerMessage] = useState(null)
@@ -67,8 +68,7 @@ export default function AddEntryPage() {
     try {
       const result = await classifyActivity(
         form.title,
-        form.description,
-        form.activity_type
+        form.description
       )
       setClassificationResult(result)
       setStatus('classified')
@@ -91,12 +91,11 @@ export default function AddEntryPage() {
     try {
       const payload = {
         ...form,
-        sdg_impacts: classificationResult?.sdg_impacts || [],
         user_agreed: userAgreed,
       }
       await submitActivityWithClassification(payload)
       setStatus('success')
-      setServerMessage('Activity submitted successfully!')
+      setServerMessage('Entry submitted for staff review.')
       // Reset form after success
       setTimeout(() => {
         setForm(initialFormState)
@@ -135,7 +134,7 @@ export default function AddEntryPage() {
           <h1 className="text-2xl font-bold text-blue-600">Add New Activity</h1>
         </div>
         <p className="text-gray-600 text-sm mb-6">
-          Enter activity details and let the AI classifier identify relevant SDGs.
+          Enter activity details and preview suggested SDGs before submitting for staff review.
         </p>
 
         {/* Status Messages */}
@@ -168,9 +167,10 @@ export default function AddEntryPage() {
               type="text"
               id="title"
               name="title"
+              maxLength={500}
               value={form.title}
               onChange={handleInputChange}
-              disabled={status === 'classified' || status === 'classifying'}
+              disabled={fieldsLocked}
               placeholder="Enter the title of your project or publication"
               className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all disabled:bg-gray-100 ${
                 errors.title ? 'border-red-500' : 'border-gray-300'
@@ -188,10 +188,11 @@ export default function AddEntryPage() {
             <textarea
               id="description"
               name="description"
+              maxLength={10000}
               rows={5}
               value={form.description}
               onChange={handleInputChange}
-              disabled={status === 'classified' || status === 'classifying'}
+              disabled={fieldsLocked}
               placeholder="Provide a detailed description of the activity for accurate SDG classification"
               className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-none disabled:bg-gray-100 ${
                 errors.description ? 'border-red-500' : 'border-gray-300'
@@ -218,7 +219,7 @@ export default function AddEntryPage() {
                   value="project"
                   checked={form.activity_type === 'project'}
                   onChange={handleInputChange}
-                  disabled={status === 'classified' || status === 'classifying'}
+                  disabled={fieldsLocked}
                   className="sr-only"
                 />
                 <span className="font-medium">Project</span>
@@ -234,7 +235,7 @@ export default function AddEntryPage() {
                   value="publication"
                   checked={form.activity_type === 'publication'}
                   onChange={handleInputChange}
-                  disabled={status === 'classified' || status === 'classifying'}
+                  disabled={fieldsLocked}
                   className="sr-only"
                 />
                 <span className="font-medium">Publication</span>
@@ -255,9 +256,10 @@ export default function AddEntryPage() {
                   type="text"
                   id="lead_author_username"
                   name="lead_author_username"
+                  maxLength={150}
                   value={form.lead_author_username}
                   onChange={handleInputChange}
-                  disabled={status === 'classified' || status === 'classifying'}
+                  disabled={fieldsLocked}
                   placeholder="Enter author username"
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all disabled:bg-gray-100 ${
                     errors.lead_author_username ? 'border-red-500' : 'border-gray-300'
@@ -274,9 +276,10 @@ export default function AddEntryPage() {
                   type="email"
                   id="lead_author_email"
                   name="lead_author_email"
+                  maxLength={254}
                   value={form.lead_author_email}
                   onChange={handleInputChange}
-                  disabled={status === 'classified' || status === 'classifying'}
+                  disabled={fieldsLocked}
                   placeholder="author@example.com"
                   className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all disabled:bg-gray-100 ${
                     errors.lead_author_email ? 'border-red-500' : 'border-gray-300'
@@ -298,7 +301,7 @@ export default function AddEntryPage() {
                 {status === 'classifying' ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Classifying with AI...
+                    Finding suggested SDGs...
                   </>
                 ) : (
                   <>
@@ -317,7 +320,7 @@ export default function AddEntryPage() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                 <Target className="w-6 h-6 text-green-600" />
-                AI Classification Results
+                Suggested SDGs
               </h2>
               <button
                 onClick={handleReclassify}
@@ -383,7 +386,7 @@ export default function AddEntryPage() {
                     </div>
                     <div className="bg-white rounded-lg p-3 text-center">
                       <p className="text-xs text-gray-500">Classification</p>
-                      <p className="font-bold text-orange-600">AI</p>
+                      <p className="font-bold text-orange-600">Keyword match</p>
                     </div>
                   </div>
                 </div>
@@ -458,6 +461,7 @@ export default function AddEntryPage() {
                 </button>
                 <button
                   onClick={handleReset}
+                  disabled={status === 'submitting'}
                   className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-all"
                 >
                   Start Over

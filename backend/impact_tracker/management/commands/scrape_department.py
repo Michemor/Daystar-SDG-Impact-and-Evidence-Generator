@@ -26,18 +26,22 @@ class Command(BaseCommand):
             if not details:
                 continue
                 
-            # 2. Save (Signal will trigger classification)
-            project, created = Project.objects.update_or_create(
-                url=p_data['url'],
-                defaults={
-                    'title': details['title'],
-                    'abstract': details['abstract'],
-                    'raw_metadata': details,
-                    'department': dept
-                }
+            metadata = {
+                'title': details['title'],
+                'abstract': details['abstract'],
+                'raw_metadata': details,
+                'department': dept,
+            }
+            project, created = Project.objects.get_or_create(
+                url=p_data['url'], defaults={**metadata, 'is_published': False},
             )
-            
-            action = "Created" if created else "Updated"
+            action = "Created" if created else "Unchanged"
+            if not created and any(getattr(project, field) != value for field, value in metadata.items()):
+                for field, value in metadata.items():
+                    setattr(project, field, value)
+                project.is_published = False
+                project.save()
+                action = "Updated"
             self.stdout.write(f"{action}: {project.title}")
             
         self.stdout.write(self.style.SUCCESS('Scraping Complete'))

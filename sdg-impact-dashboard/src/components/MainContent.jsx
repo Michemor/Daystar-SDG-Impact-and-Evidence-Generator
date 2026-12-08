@@ -1,227 +1,86 @@
-import { useState, useEffect } from 'react'
-import { TrendingUp, FileText, Users, Activity, Radar, Award, Briefcase, BookOpen } from 'lucide-react'
-import { 
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart,
-} from 'recharts'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import RecentProjectsTable from './RecentProjectsTable'
-import { fetchActivities, fetchDashboardSummary } from '../services/apiClient'
-
-const projectGrowthData = [
-  { year: '2015', projects: 30 },
-  { year: '2016', projects: 45 },
-  { year: '2017', projects: 28 },
-  { year: '2018', projects: 60 },
-  { year: '2019', projects: 75 },
-  { year: '2020', projects: 50 },
-  { year: '2021', projects: 90 },
-  { year: '2022', projects: 100 },
-  { year: '2023', projects: 120 },
-  { year: '2024', projects: 140 },
-  { year: '2025', projects: 160 },
-]
-
-const today = new Date()
-const formattedDate = today.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+import { fetchDashboardSummary, fetchImpactPage } from '../services/apiClient'
 
 export default function MainContent() {
-  const [activities, setActivities] = useState([])
-  const [dashboardStats, setDashboardStats] = useState(null)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [activitiesData, summaryData] = await Promise.all([
-          fetchActivities(),
-          fetchDashboardSummary()
-        ])
-        setActivities(activitiesData.results)
-        setDashboardStats(summaryData)
-      } catch (error) {
-        console.error('Error loading dashboard data:', error)
-      } finally {
-        // loading state removed
-      }
-    }
-    loadData()
-  }, [])
+    let active = true
+    Promise.all([fetchDashboardSummary(), fetchImpactPage('project')])
+      .then(([summary, projects]) => { if (active) setData({ summary, projects: projects.results }) })
+      .catch(failure => { if (active) setError(failure.message) })
+    return () => { active = false }
+  }, [attempt])
 
-  
-  // Build stats from API or use defaults
-  const stats = [
-    {
-      title: 'Total Activities',
-      value: dashboardStats?.total_activities || '0',
-      subtitle: `${dashboardStats?.total_activities || '0'} currently active`,
-      icon: Briefcase,
-      gradient: 'from-blue-50 to-blue-100',
-      border: 'border-blue-200',
-      iconColor: 'text-blue-600',
-      titleColor: 'text-blue-700',
-      valueColor: 'text-blue-800',
-      subtitleColor: 'text-blue-600',
-    },
-    {
-      title: 'Publications',
-      value: dashboardStats?.activities_by_type?.find(item => item.activity_type === 'Publication')?.count || '0',
-      subtitle: 'SDG-aligned works',
-      icon: BookOpen,
-      gradient: 'from-orange-50 to-orange-100',
-      border: 'border-orange-200',
-      iconColor: 'text-orange-600',
-      titleColor: 'text-orange-700',
-      valueColor: 'text-orange-800',
-      subtitleColor: 'text-orange-600',
-    },
-    {
-      title: 'Impact Score',
-      value: dashboardStats?.top_performing_sdg?.avg_score ? dashboardStats?.top_performing_sdg?.avg_score.toFixed(2) : '0',
-      subtitle: 'out of 100',
-      icon: Award,
-      gradient: 'from-purple-50 to-purple-100',
-      border: 'border-purple-200',
-      iconColor: 'text-purple-600',
-      titleColor: 'text-purple-700',
-      valueColor: 'text-purple-800',
-      subtitleColor: 'text-purple-600',
-    },
-    {
-      title: 'Community Reach',
-      value: dashboardStats?.communityReach || '1,575',
-      subtitle: 'participants engaged',
-      icon: Users,
-      gradient: 'from-green-50 to-green-100',
-      border: 'border-green-200',
-      iconColor: 'text-green-600',
-      titleColor: 'text-green-700',
-      valueColor: 'text-green-800',
-      subtitleColor: 'text-green-600',
-    },
-  ]
   return (
-    <div className="max-w-6xl mx-auto py-6 px-4">
-      {/* Welcome Card */}
-      <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
-        <h1 className="text-3xl font-bold text-blue-600 mb-2">
-          Welcome to the SDG Impact Dashboard
-        </h1>
-        <h2 className="text-sm text-gray-400">
-          {formattedDate}
-        </h2>
-        <p className="text-gray-800">
-          View and manage your projects related to Sustainable Development Goals (SDGs).
-        </p>
-
-        {/* Stats Grid - Scorecard Design */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
-          {stats.map((stat) => {
-            const Icon = stat.icon
-            return (
-              <div
-                key={stat.title}
-                className={`bg-gradient-to-br ${stat.gradient} rounded-xl p-4 border ${stat.border}`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <Icon className={`w-5 h-5 ${stat.iconColor}`} />
-                  <span className={`text-sm font-medium ${stat.titleColor}`}>{stat.title}</span>
-                </div>
-                <p className={`text-3xl font-bold ${stat.valueColor}`}>{stat.value}</p>
-                <p className={`text-sm ${stat.subtitleColor} mt-1`}>{stat.subtitle}</p>
-              </div>
-            )
-          })}
-        </div>
-
-        <hr className="my-6 border-gray-200" />
-
-        <h2 className="text-2xl font-bold text-gray-800 mb-4">Projects Overview</h2>
-
-        {/* Chart Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            <div className="bg-white border border-gray-200 rounded-xl p-6">
-              <div className="flex items-center gap-2 mb-1">
-                <TrendingUp className="w-6 h-6 text-blue-700" />
-                <h3 className="text-xl font-semibold text-blue-700">
-                  Project Growth Trajectory
-                </h3>
-              </div>
-              <p className="text-sm text-blue-600 mb-4">
-                Tracking SDG project expansion from 2015 to 2025
-              </p>
-              <div className="bg-white/70 rounded-lg p-4">
-                <ResponsiveContainer width="100%" height={300}>
-                  <AreaChart data={projectGrowthData}>
-                    <defs>
-                      <linearGradient id="colorProjects" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#2563eb" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                    <XAxis 
-                      dataKey="year" 
-                      tick={{ fill: '#1e40af', fontSize: 12 }}
-                      axisLine={{ stroke: '#93c5fd' }}
-                    />
-                    <YAxis 
-                      tick={{ fill: '#1e40af', fontSize: 12 }}
-                      axisLine={{ stroke: '#93c5fd' }}
-                    />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: 'white', 
-                        border: '1px solid #e5e7eb',
-                        borderRadius: '8px'
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="projects"
-                      stroke="#2563eb"
-                      strokeWidth={3}
-                      fill="url(#colorProjects)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+    <main className="mx-auto max-w-6xl px-4 py-6">
+      <div className="rounded-xl bg-white p-6 shadow-sm">
+        <h1 className="text-3xl font-bold text-blue-600">SDG Impact Dashboard</h1>
+        <p className="mt-2 text-gray-600">Explore published research and projects by Sustainable Development Goal.</p>
+        {error ? (
+          <div role="alert" className="mt-6 rounded-lg bg-red-50 p-4 text-red-800">
+            <p>Dashboard data could not be loaded. {error}</p>
+            <button className="mt-2 underline" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Try again</button>
           </div>
-
-          {/* Quick Stats Panel */}
-          <div className="bg-white border border-gray-200 rounded-xl p-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Quick Stats</h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Active Projects</span>
-                <span className="font-semibold text-blue-600">12</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Completed</span>
-                <span className="font-semibold text-green-600">4</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">SDGs Covered</span>
-                <span className="font-semibold text-purple-600">14/17</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Departments</span>
-                <span className="font-semibold text-amber-600">8</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <hr className="my-6 border-gray-200" />
-
-        {/* Recent Projects */}
-        <div>
-          <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">Recent Projects</h2>
-          <a href='/projects' className="text-blue-600 hover:underline mb-4 inline-block">View All Projects</a>
-          </div>
-          <RecentProjectsTable activities={activities} />
-        </div>
+        ) : !data ? (
+          <p role="status" className="mt-6 text-gray-600">Loading dashboard data...</p>
+        ) : (
+          <DashboardMetrics {...data} />
+        )}
       </div>
-    </div>
+    </main>
+  )
+}
+
+function DashboardMetrics({ summary, projects }) {
+  const metrics = [
+    ['Projects', summary.total_projects],
+    ['Publications', summary.total_publications],
+    ['SDGs with tagged records', summary.active_sdgs],
+    ['Contributing departments', summary.active_departments],
+  ]
+
+  return (
+    <>
+      <dl className="my-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {metrics.map(([name, count]) => (
+          <div key={name} className="rounded-xl border border-blue-100 bg-blue-50 p-4">
+            <dt className="text-sm font-medium text-blue-800">{name}</dt>
+            <dd className="mt-1 text-3xl font-bold text-blue-950">{count.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="rounded-xl border border-gray-200 p-5">
+        <h2 className="font-semibold text-gray-900">Projects by recorded year</h2>
+        {summary.project_growth.length ? (
+          <div role="img" aria-label="Project counts by recorded year" className="mt-4 min-w-0">
+            <ResponsiveContainer width="100%" height={250}>
+              <AreaChart data={summary.project_growth}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="year" />
+                <YAxis allowDecimals={false} />
+                <Tooltip />
+                <Area dataKey="projects" name="Projects" stroke="#2563eb" fill="#dbeafe" dot />
+              </AreaChart>
+            </ResponsiveContainer>
+            <ul className="sr-only">
+              {summary.project_growth.map(({ year, projects }) => <li key={year}>{year}: {projects} projects</li>)}
+            </ul>
+          </div>
+        ) : <p className="mt-3 text-sm text-gray-600">No project years have been recorded yet.</p>}
+      </section>
+      <section className="mt-6">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Recent projects</h2>
+          <Link to="/projects" className="text-blue-700 underline">Browse projects</Link>
+        </div>
+        <RecentProjectsTable activities={projects} />
+      </section>
+    </>
   )
 }

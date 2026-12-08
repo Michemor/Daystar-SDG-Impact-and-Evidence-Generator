@@ -1,12 +1,15 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { 
   FileText,
   Menu
 } from 'lucide-react'
+import useSignedIn from './useSignedIn'
 import daystarLogo from "../assets/daystarLogo.png";
 
 export default function TopNavigation({ onToggleSidebar }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const signedIn = useSignedIn()
 
   return (
     <header className="bg-white border-b-2 border-gray-200 shadow-sm sticky top-0 z-50 backdrop-blur-md">
@@ -38,7 +41,12 @@ export default function TopNavigation({ onToggleSidebar }) {
 
         {/* Right Section */}
         <div className="flex items-center gap-2">
-          {/* Generate Report Button */}
+          {!signedIn && (
+            <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-blue-700">
+              <Link to="/login" state={{ from: location }}>Sign in</Link>
+              <Link to="/signup" state={{ from: location }}>Create account</Link>
+            </div>
+          )}
           <button
             onClick={() => navigate('/reports')}
             className="hidden sm:flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 transition-all duration-200 font-medium text-sm"

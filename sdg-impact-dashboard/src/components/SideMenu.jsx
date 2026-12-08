@@ -2,23 +2,25 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard,
   Briefcase,
-  GitCompare,
   FileText,
   Target,
   LogOut
 } from 'lucide-react'
 
+import { clearTokens } from '../services/apiClient'
+import useSignedIn from './useSignedIn'
+
 const menuItems = [
   { text: 'Overview', icon: LayoutDashboard, path: '/' },
   { text: 'Projects and Publications', icon: Briefcase, path: '/projects' },
   { text: 'SDG Analysis', icon: Target, path: '/sdg-analysis' },
-  { text: 'Benchmark', icon: GitCompare, path: '/benchmark' },
   { text: 'Reports', icon: FileText, path: '/reports' },
 ]
 
 export default function SideMenu({ open }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const signedIn = useSignedIn()
 
   return (
     <aside
@@ -55,13 +57,12 @@ export default function SideMenu({ open }) {
         </ul>
       </nav>
 
-      {/* Logout Button */}
-      <div className="p-4 border-t border-gray-200">
+      {signedIn && <div className="p-4 border-t border-gray-200">
         <button
           onClick={() => {
             if (window.confirm('Are you sure you want to sign out?')) {
-              localStorage.removeItem('access_token');
-              navigate('/login');
+              clearTokens();
+              navigate('/');
             }
           }}
           className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 group text-red-600 hover:bg-red-50 hover:text-red-700`}
@@ -73,7 +74,7 @@ export default function SideMenu({ open }) {
             <span className="text-sm font-medium truncate">Sign Out</span>
           )}
         </button>
-      </div>
+      </div>}
     </aside>
   )
 }

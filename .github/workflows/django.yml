@@ -25,6 +25,23 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sdg_ci
+          POSTGRES_PASSWORD: sdg_ci
+          POSTGRES_DB: sdg_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sdg_ci -d sdg_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://sdg_ci:sdg_ci@127.0.0.1:5432/sdg_ci
+      E2E_DATABASE_URL: postgresql://sdg_ci:sdg_ci@127.0.0.1:5432/sdg_ci
+      SECRET_KEY: isolated-ci-tests-only-do-not-use-in-production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,5 +52,18 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python manage.py check
         working-directory: backend
+      - run: python manage.py makemigrations --check --dry-run
+        working-directory: backend
       - run: python manage.py test
         working-directory: backend
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdg-impact-dashboard/package-lock.json
+      - run: npm ci
+        working-directory: sdg-impact-dashboard
+      - run: npx playwright install --with-deps chromium
+        working-directory: sdg-impact-dashboard
+      - run: npm run test:e2e
+        working-directory: sdg-impact-dashboard

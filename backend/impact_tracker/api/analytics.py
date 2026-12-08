@@ -1,73 +1,80 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count, Q
-from impact_tracker.models import Project, Publication, Activity, SDGClassification, Department, SDG
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
+from impact_tracker.models import Activity, Department, Project, Publication, Researcher, SDG, SDGClassification
+
+
+def published_tags():
+    types = ContentType.objects.get_for_models(Project, Publication, Activity)
+    return SDGClassification.objects.filter(
+        Q(content_type=types[Project], object_id__in=Project.objects.filter(is_published=True).values("pk"))
+        | Q(content_type=types[Publication], object_id__in=Publication.objects.filter(is_published=True).values("pk"))
+        | Q(content_type=types[Activity], object_id__in=Activity.objects.values("pk"))
+    )
+
 
 class OverallImpactView(APIView):
-    """
-    Returns high-level statistics for the dashboard.
-    """
     permission_classes = [AllowAny]
 
-    @method_decorator(cache_page(60*15)) # Cache for 15 minutes
     def get(self, request):
-        total_projects = Project.objects.count()
-        total_publications = Publication.objects.count()
-        total_activities = Activity.objects.count()
-        
-        # Unique departments contributing
-        active_depts = Department.objects.filter(
-            Q(project_related__isnull=False) | 
-            Q(publication_related__isnull=False)
+        publications = Publication.objects.filter(is_published=True)
+        projects = Project.objects.filter(is_published=True)
+        active_departments = Department.objects.filter(
+            Q(project_related__is_published=True) | Q(publication_related__is_published=True)
         ).distinct().count()
-
+        growth = list(projects.filter(year__isnull=False).values("year")
+                      .annotate(projects=Count("pk")).order_by("year"))
+        tagged = published_tags()
+        types = ContentType.objects.get_for_models(Project, Publication)
+        by_goal = {
+            item["sdg_id"]: item
+            for item in tagged.values("sdg_id").annotate(
+                project_count=Count("id", filter=Q(content_type=types[Project])),
+                publication_count=Count("id", filter=Q(content_type=types[Publication])),
+            )
+        }
         return Response({
-            "total_projects": total_projects,
-            "total_publications": total_publications,
-            "total_activities": total_activities,
-            "active_departments": active_depts
+            "total_projects": projects.count(),
+            "total_publications": publications.count(),
+            "total_activities": Activity.objects.count(),
+            "total_researchers": Researcher.objects.count(),
+            "active_departments": active_departments,
+            "active_sdgs": tagged.values("sdg_id").distinct().count(),
+            "project_growth": growth,
+            "sdgs": [
+                {
+                    "id": goal.pk,
+                    "title": goal.name,
+                    "description": goal.description,
+                    "color": goal.color_code,
+                    "project_count": by_goal.get(goal.pk, {}).get("project_count", 0),
+                    "publication_count": by_goal.get(goal.pk, {}).get("publication_count", 0),
+                }
+                for goal in SDG.objects.order_by("pk")
+            ],
         })
 
+
 class SDGDistributionView(APIView):
-    """
-    Returns the count of entities mapped to each SDG.
-    """
     permission_classes = [AllowAny]
 
-    @method_decorator(cache_page(60*15))
     def get(self, request):
-        # Aggregate classifications by SDG
-        data = SDGClassification.objects.values('sdg__id', 'sdg__name', 'sdg__color_code') \
-            .annotate(count=Count('id')) \
-            .order_by('sdg__id')
-            
-        formatted_data = [
-            {
-                "sdg_id": item['sdg__id'],
-                "name": item['sdg__name'],
-                "color": item['sdg__color_code'],
-                "count": item['count']
-            }
-            for item in data
-        ]
-        
-        return Response(formatted_data)
+        rows = published_tags().values("sdg_id", "sdg__name", "sdg__color_code").annotate(count=Count("id"))
+        return Response([
+            {"sdg_id": row["sdg_id"], "name": row["sdg__name"], "color": row["sdg__color_code"], "count": row["count"]}
+            for row in rows.order_by("sdg_id")
+        ])
+
 
 class DepartmentImpactView(APIView):
-    """
-    Returns impact metrics broken down by department.
-    """
     permission_classes = [AllowAny]
 
-    @method_decorator(cache_page(60*15))
     def get(self, request):
-        depts = Department.objects.annotate(
-            project_count=Count('project_related', distinct=True),
-            publication_count=Count('publication_related', distinct=True)
-        ).values('name', 'project_count', 'publication_count')
-        
-        return Response(list(depts))
+        rows = Department.objects.annotate(
+            project_count=Count("project_related", distinct=True, filter=Q(project_related__is_published=True)),
+            publication_count=Count("publication_related", distinct=True, filter=Q(publication_related__is_published=True)),
+        ).values("name", "project_count", "publication_count")
+        return Response(list(rows))

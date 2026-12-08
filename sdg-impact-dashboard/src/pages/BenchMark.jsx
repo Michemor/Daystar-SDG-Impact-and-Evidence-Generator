@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, 
   ResponsiveContainer 
 } from 'recharts'
 import { Trophy, TrendingUp, Target, Award, Briefcase, BookOpen } from 'lucide-react'
-import { fetchBenchmarkData, fetchSDGs } from '../services/apiClient'
+import benchmark from '../data/unis.json'
 
 const institutionColors = {
   'Daystar University': '#2563eb',
@@ -15,50 +15,13 @@ const institutionColors = {
 }
 
 export default function Benchmark() {
-  const [universities, setUniversities] = useState([]);
-  const [sdgLabels, setSdgLabels] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [benchmarkData, sdgData] = await Promise.all([
-          fetchBenchmarkData(),
-          fetchSDGs(),
-        ]);
-
-        setUniversities(benchmarkData.map(uni => ({
-          university: uni.name,
-          impactScore: uni.total_sdg_score,
-          totalProjects: uni.projects_count,
-          totalPublications: uni.publications_count,
-          sdgScores: {}, // This data is not available from the backend yet
-        })));
-
-        setSdgLabels(sdgData.map(sdg => ({
-          id: `SDG ${sdg.number}`,
-          title: sdg.name,
-          color: sdg.color_code,
-        })));
-
-      } catch (err) {
-        setError('Failed to load benchmark data. Please try again later.');
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
+  const { institutionalData: universities, sdgLabels } = benchmark
 
   const daystar = useMemo(() => universities.find(u => u.university === 'Daystar University'), [universities]);
 
   // Prepare data for peer comparison bar chart
   const peerComparisonData = useMemo(() => {
-    return universities
+    return [...universities]
       .sort((a, b) => b.impactScore - a.impactScore)
       .map((uni) => ({
         name: uni.university.replace(' University', ''),
@@ -85,19 +48,12 @@ export default function Benchmark() {
   const daystarRank = useMemo(() => universities.sort((a, b) => b.impactScore - a.impactScore).findIndex(u => u.university === 'Daystar University') + 1, [universities]);
   const avgScore = useMemo(() => Math.round(universities.reduce((sum, u) => sum + u.impactScore, 0) / (universities.length || 1)), [universities]);
 
-  if (loading) {
-    return <div className="text-center p-8">Loading Benchmark Data...</div>;
-  }
-
-  if (error) {
-    return <div className="text-center p-8 text-red-600">{error}</div>;
-  }
-  
   return (
     <div className="max-w-7xl mx-auto py-6 px-4 space-y-6">
       {/* Page Header */}
       <div className="bg-white rounded-xl shadow-sm p-6">
         <h1 className="text-2xl font-bold text-gray-800 mb-2">SDG Benchmark Analysis</h1>
+        <p className="mb-3 text-sm text-gray-600">Uses sample data for the demo.</p>
         <p className="text-gray-600">
           Compare Daystar University's SDG impact performance against peer institutions.
         </p>

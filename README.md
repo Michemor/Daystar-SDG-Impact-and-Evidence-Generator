@@ -20,64 +20,74 @@ A portfolio project exploring how a university can organize research and project
 
 ## Run locally
 
-Use Python 3.12 and Node.js 22 or newer.
+Use Python 3.12 and Node.js 22 or newer. In Git Bash, start Django from the repository root:
 
-### Backend
-
-In PowerShell:
-
-```powershell
+```bash
 cd backend
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
+source .venv/Scripts/activate
 python -m pip install -r requirements.txt
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+cp -n .env.example .env
+```
+
+Set `SECRET_KEY` and `DATABASE_URL` in `backend/.env`. Use a development PostgreSQL database and its external URL if connecting to Render from your PC. An empty value enables the SQLite fallback for isolated checks. Keep `.env` private.
+
+```bash
 python manage.py migrate
 python manage.py runserver
 ```
 
-Set `SECRET_KEY` and, if desired, `DATABASE_URL` in `backend/.env`. Without `DATABASE_URL`, local settings use SQLite. Do not commit `.env`.
+In a second Git Bash terminal at the repository root:
 
-### Frontend
-
-In a second terminal:
-
-```powershell
+```bash
 cd sdg-impact-dashboard
 npm ci
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+cp -n .env.example .env
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally `http://localhost:5173`). In development, the Vite server proxies `/api` requests to `http://127.0.0.1:8000`. Set `VITE_API_BASE_URL` in `sdg-impact-dashboard/.env` to override that default.
+Open the URL Vite prints. With `VITE_API_BASE_URL=/api`, Vite sends local API requests to Django on port 8000.
+
+## Import and review Daystar publications
+
+The importer reads the Daystar University Repository's public structured article metadata. Author names, dates, DOI, abstract, and source links are used when supplied. It uses the repository identifier and DOI or canonical URL to avoid duplicate imports.
+
+From `backend/` with the virtual environment active:
+
+```bash
+python manage.py import_daystar --limit 5 --dry-run
+python manage.py import_daystar --limit 5
+python manage.py createsuperuser
+```
+
+Sign in at `http://127.0.0.1:8000/admin/`. In **Publications**, filter for unpublished records, review their metadata and suggested tags, and choose **Publish selected reviewed records**. Re-imports with changed metadata return to review. Staff-vetted tags are preserved and obsolete automatic keyword tags are removed. Existing records retain their visibility after migration, so review any older scraper results that were stored as projects.
+
+The public dashboard and exports count published records. Keyword scores indicate textual matches. Records display whether a tag is suggested or staff reviewed.
 
 ## Build and checks
 
-```powershell
-cd sdg-impact-dashboard
-npm run lint
-npm run build
-```
+Run Django's tests from `backend/` with a development or dedicated test database connection:
 
-```powershell
-cd backend
+```bash
 python manage.py check
+python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-Vite writes the production frontend to `sdg-impact-dashboard/dist/`.
+Run frontend checks from `sdg-impact-dashboard/` with Python and the backend dependencies available on PATH:
+
+```bash
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts isolated servers and uses a temporary SQLite database by default. Set `E2E_DATABASE_URL` only to a disposable PostgreSQL database. CI supplies PostgreSQL for Django and browser tests.
 
 ## Hosting
 
-- **Frontend:** Import the repository in Vercel; set the root directory to `sdg-impact-dashboard`, the build command to `npm run build`, and the output directory to `dist`. Configure `VITE_API_BASE_URL` to your deployed API base URL, ending in `/api`. The included Vercel rewrite supports React Router page refreshes.
-- **Backend:** Deploy the root `backend/` Django project to Render with PostgreSQL. Set `SECRET_KEY`, `DATABASE_URL`, `DEBUG=False`, and `CORS_ALLOWED_ORIGINS` for the deployed frontend origin. The Render build/start commands and environment notes are in [RENDER_GUIDE.md](./RENDER_GUIDE.md).
-
-## Current integration status
-
-The frontend compiles, but it is not yet a verified end-to-end deployment. The UI currently requests routes such as `/api/activities/`, `/api/sdg/`, `/api/reports/summary/`, and `/api/token/`; the retained Django backend exposes a different API contract, including `/api/projects/`, `/api/publications/`, `/api/sdgs/`, analytics routes, and no JWT token route. Aligning the API contract and authentication is required before claiming that all dashboard pages work against the backend.
-
-Some dashboard visualizations also contain presentation/demo values rather than metrics backed by the API. Treat them as illustrative until connected to verified data.
+Use the [deployment and import runbook](./RENDER_GUIDE.md) for Render PostgreSQL, the Django web service, Vercel, and scheduled imports.
 
 ## Repository layout
 
@@ -100,3 +110,16 @@ RENDER_GUIDE.md          Render and Vercel deployment notes
 - Vivian Njoroge — Frontend
 - Cathy Matu — Backend
 - Raphael Osindi — Backend
+
+## Troubleshoot local API requests
+
+With Django on port 8000 and Vite on port 5173, use `VITE_API_BASE_URL=/api` in the frontend .env file. Restart Vite after changing its environment. In Git Bash, check both connections:
+
+```bash
+curl -i http://127.0.0.1:8000/health/
+curl -i http://127.0.0.1:5173/api/analytics/overall/
+```
+
+Django health should return HTTP 200 and the proxied dashboard request should return JSON containing `sdgs` and `project_growth`. If health returns 404 or the analytics response lacks those fields, confirm port 8000 is running Django from this checkout. A 503 from health means Django could not connect to the configured database.
+
+Open the browser developer tools Console and look for `[SDG API]` request, response, and connection messages. The Django terminal logs route, status, duration, and request ID. Match the request ID in both places to follow a request. Browser API logging is on by default in development and opt-in elsewhere through `VITE_API_LOGGING=true`. Set `SDG_LOG_LEVEL=DEBUG` in the backend environment to log stored classification match counts. The import command also prints its start, page progress, and totals.

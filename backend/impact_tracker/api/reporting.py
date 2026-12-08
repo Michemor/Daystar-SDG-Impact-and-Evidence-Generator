@@ -1,9 +1,12 @@
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.http import HttpResponse
 from services.reporting import ReportService
 
 class GenerateReportView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def get(self, request):
         dept_id = request.query_params.get('department_id')
         service = ReportService()

@@ -8,8 +8,8 @@ class AnalyticsViewTest(TestCase):
     def setUp(self):
         self.client = APIClient()
         self.dept = Department.objects.create(name="Computer Science")
-        self.sdg1 = SDG.objects.create(id=1, name="No Poverty", color_code="#E5243B")
-        self.sdg2 = SDG.objects.create(id=2, name="Zero Hunger", color_code="#DDA63A")
+        self.sdg1 = SDG.objects.get(pk=1)
+        self.sdg2 = SDG.objects.get(pk=2)
         
         # Create Projects
         p1 = Project.objects.create(title="Project A", department=self.dept)

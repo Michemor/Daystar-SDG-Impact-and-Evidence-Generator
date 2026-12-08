@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
@@ -29,7 +30,7 @@ class Researcher(TimeStampedModel):
     profile_url = models.URLField(blank=True)
 
     def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+        return " ".join(filter(None, (self.first_name, self.last_name)))
 
 class SDG(models.Model):
     id = models.PositiveIntegerField(primary_key=True)  # 1-17
@@ -74,6 +75,7 @@ class Project(ImpactEntity):
         ('completed', 'Completed')
     ]
     status = models.CharField(max_length=50, choices=STATUS_CHOICES, default='ongoing')
+    is_published = models.BooleanField(default=True, db_index=True)
     funding_source = models.CharField(max_length=255, blank=True)
     principal_investigator = models.ForeignKey(Researcher, on_delete=models.SET_NULL, null=True, related_name='projects_led')
     team_members = models.ManyToManyField(Researcher, related_name='projects_involved', blank=True)
@@ -95,9 +97,11 @@ class Publication(ImpactEntity):
         ('other', 'Other'),
     ]
     type = models.CharField(max_length=50, choices=PUBLICATION_TYPES, default='journal')
-    authors = models.ManyToManyField(Researcher, related_name='publications')
+    authors = models.ManyToManyField(Researcher, related_name='publications', blank=True)
     doi = models.CharField(max_length=100, blank=True, null=True, unique=True)
     journal_name = models.CharField(max_length=255, blank=True)
+    source_identifier = models.CharField(max_length=255, blank=True, null=True, unique=True)
+    is_published = models.BooleanField(default=True, db_index=True)
 
     def __str__(self):
         return f"Pub: {self.title}"
@@ -147,3 +151,25 @@ class Evidence(TimeStampedModel):
     source_file = models.FileField(upload_to='evidence_docs/', null=True, blank=True)
     page_number = models.PositiveIntegerField(null=True, blank=True)
     relevance_score = models.FloatField(null=True)
+
+class EntrySubmission(TimeStampedModel):
+    class EntryType(models.TextChoices):
+        PROJECT = "project", "Project"
+        PUBLICATION = "publication", "Publication"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    activity_type = models.CharField(max_length=11, choices=EntryType.choices)
+    title = models.CharField(max_length=500)
+    description = models.TextField()
+    lead_author_username = models.CharField(max_length=150)
+    lead_author_email = models.EmailField()
+    user_agreed = models.BooleanField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+
+    def __str__(self):
+        return self.title

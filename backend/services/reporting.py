@@ -25,12 +25,12 @@ class ReportService:
     def _get_report_context(self, department_id):
         if department_id:
             dept = Department.objects.get(id=department_id)
-            projects = Project.objects.filter(department=dept)
-            publications = Publication.objects.filter(department=dept)
+            projects = Project.objects.filter(department=dept, is_published=True)
+            publications = Publication.objects.filter(department=dept, is_published=True)
             title = f"Impact Report: {dept.name}"
         else:
-            projects = Project.objects.all()
-            publications = Publication.objects.all()
+            projects = Project.objects.filter(is_published=True)
+            publications = Publication.objects.filter(is_published=True)
             title = "University-Wide Impact Report"
 
         return {

@@ -7,6 +7,9 @@ from .views import (
 )
 from .api.analytics import OverallImpactView, SDGDistributionView, DepartmentImpactView
 from .api.reporting import GenerateReportView
+from .api.accounts import (
+    AccountView, EntryPreviewView, EntrySubmissionView, LoginView, RegistrationView,
+)
 
 router = DefaultRouter()
 router.register(r'departments', DepartmentViewSet)
@@ -17,6 +20,11 @@ router.register(r'sdgs', SDGViewSet)
 router.register(r'classifications', SDGClassificationViewSet)
 
 urlpatterns = [
+    path('accounts/register/', RegistrationView.as_view(), name='register'),
+    path('accounts/me/', AccountView.as_view(), name='account'),
+    path('token/', LoginView.as_view(), name='token'),
+    path('submissions/preview/', EntryPreviewView.as_view(), name='entry-preview'),
+    path('submissions/', EntrySubmissionView.as_view(), name='entry-submission'),
     path('', include(router.urls)),
     path('analytics/overall/', OverallImpactView.as_view(), name='analytics-overall'),
     path('analytics/sdg-distribution/', SDGDistributionView.as_view(), name='analytics-sdg'),
