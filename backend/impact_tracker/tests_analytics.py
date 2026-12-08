@@ -1,7 +1,7 @@
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
-from impact_tracker.models import Project, Department, SDG, SDGClassification
+from impact_tracker.models import Project, Publication, Department, SDG, SDGClassification
 from django.contrib.contenttypes.models import ContentType
 
 class AnalyticsViewTest(TestCase):
@@ -39,6 +39,30 @@ class AnalyticsViewTest(TestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]['sdg_id'], 1)
         self.assertEqual(response.data[0]['count'], 2)
+
+    def test_publication_classification_counts_each_published_record_once(self):
+        reviewed = Publication.objects.create(title="Alpha")
+        suggested = Publication.objects.create(title="Beta")
+        Publication.objects.create(title="Gamma")
+        pending = Publication.objects.create(title="Delta", is_published=False)
+        content_type = ContentType.objects.get_for_model(Publication)
+        for publication, goal, validated in [
+            (reviewed, self.sdg1, True),
+            (reviewed, self.sdg2, False),
+            (suggested, self.sdg1, False),
+            (pending, self.sdg2, True),
+        ]:
+            SDGClassification.objects.create(
+                sdg=goal, content_type=content_type, object_id=publication.pk,
+                confidence_score=0.8, is_validated=validated,
+            )
+
+        data = self.client.get(reverse("analytics-overall")).data
+        self.assertEqual(data["publication_classification"], {
+            "reviewed": 1, "suggested_only": 1, "untagged": 1,
+        })
+        self.assertEqual(data["sdgs"][0]["publication_count"], 2)
+        self.assertEqual(data["sdgs"][1]["publication_count"], 1)
 
     def test_department_impact(self):
         url = reverse('analytics-dept')

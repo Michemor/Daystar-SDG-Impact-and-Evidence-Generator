@@ -29,6 +29,11 @@ class OverallImpactView(APIView):
                       .annotate(projects=Count("pk")).order_by("year"))
         tagged = published_tags()
         types = ContentType.objects.get_for_models(Project, Publication)
+        total_publications = publications.count()
+        publication_tags = tagged.filter(content_type=types[Publication]).aggregate(
+            tagged=Count("object_id", distinct=True),
+            reviewed=Count("object_id", distinct=True, filter=Q(is_validated=True)),
+        )
         by_goal = {
             item["sdg_id"]: item
             for item in tagged.values("sdg_id").annotate(
@@ -38,7 +43,12 @@ class OverallImpactView(APIView):
         }
         return Response({
             "total_projects": projects.count(),
-            "total_publications": publications.count(),
+            "total_publications": total_publications,
+            "publication_classification": {
+                "reviewed": publication_tags["reviewed"],
+                "suggested_only": publication_tags["tagged"] - publication_tags["reviewed"],
+                "untagged": total_publications - publication_tags["tagged"],
+            },
             "total_activities": Activity.objects.count(),
             "total_researchers": Researcher.objects.count(),
             "active_departments": active_departments,
