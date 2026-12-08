@@ -19,15 +19,16 @@ export default function FloatingActionButton({
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 group">
+    <div className="group fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 sm:bottom-6 sm:right-6">
       {/* Tooltip */}
-      <div className="absolute bottom-full right-0 mb-2 px-3 py-1.5 bg-gray-800 text-white text-sm rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap pointer-events-none">
+      <div className="absolute bottom-full right-0 mb-2 px-3 py-1.5 bg-gray-800 text-white text-sm rounded-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 whitespace-nowrap pointer-events-none">
         {label}
         <div className="absolute top-full right-4 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-gray-800" />
       </div>
 
       {/* FAB Button */}
       <button
+        type="button"
         onClick={handleClick}
         className={`
           w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg 
@@ -44,7 +45,7 @@ export default function FloatingActionButton({
       </button>
 
       {/* Ripple effect ring */}
-      <div className="absolute inset-0 rounded-full bg-blue-400 animate-ping opacity-20 pointer-events-none" />
+      <div className="absolute inset-0 rounded-full bg-blue-400 motion-safe:animate-ping opacity-20 pointer-events-none" />
     </div>
   )
 }

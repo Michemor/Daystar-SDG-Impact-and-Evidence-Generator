@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { FileSpreadsheet, FileText } from 'lucide-react'
-import jsPDF from 'jspdf'
 import useSignedIn from './useSignedIn'
 import { verifyAccount } from '../services/apiClient'
 
@@ -21,7 +20,8 @@ function exportCsv(summary) {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-function exportPdf(summary) {
+async function exportPdf(summary) {
+  const { jsPDF } = await import('jspdf')
   const doc = new jsPDF()
   doc.setFontSize(18)
   doc.text('Daystar University SDG Impact Report', 14, 20)
@@ -53,7 +53,7 @@ export default function ExportButtons({ summary, disabled }) {
     setError('')
     try {
       await verifyAccount()
-      exportFile(summary)
+      await exportFile(summary)
     } catch (failure) {
       setError(failure.message)
     } finally {

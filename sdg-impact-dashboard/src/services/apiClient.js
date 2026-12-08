@@ -136,6 +136,7 @@ function toActivity(record, type) {
   }))
   return {
     ...record,
+    recordId: record.id,
     id: `${type.toLowerCase()}:${record.id}`,
     publication_type: record.type,
     activity_type: type,
@@ -151,11 +152,20 @@ function toActivity(record, type) {
   }
 }
 
+function impactPath(type) {
+  return type === 'publication' ? '/publications/' : '/projects/'
+}
+
 export async function fetchImpactPage(type, params = '') {
-  const path = type === 'publication' ? '/publications/' : '/projects/'
+  const path = impactPath(type)
   const response = await request(params ? `${path}?${params}` : path)
   const label = type === 'publication' ? 'Publication' : 'Project'
   return { ...response, results: response.results.map(record => toActivity(record, label)) }
+}
+
+export async function fetchImpactRecord(type, id) {
+  const record = await request(`${impactPath(type)}${id}/`)
+  return toActivity(record, type === 'publication' ? 'Publication' : 'Project')
 }
 
 export async function fetchDashboardSummary() {

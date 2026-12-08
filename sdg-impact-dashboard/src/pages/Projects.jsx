@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import RecordDetail from '../components/RecordDetail'
 import { fetchImpactPage } from '../services/apiClient'
@@ -15,6 +16,7 @@ export default function Projects() {
   const isPublication = type === 'publication'
   const query = new URLSearchParams(params)
   query.delete('tab')
+  query.set('view', 'catalogue')
   const queryString = query.toString()
 
   function applyFilters(event) {
@@ -35,8 +37,8 @@ export default function Projects() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <div className="rounded-xl bg-white p-6 shadow-sm">
+    <div className="mx-auto max-w-6xl py-3 sm:py-6">
+      <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         <h1 className="text-2xl font-bold text-gray-900">Projects and Publications</h1>
         <div className="my-5 flex gap-4 border-b border-gray-200">
           {['Projects', 'Publications'].map(label => (
@@ -54,24 +56,24 @@ export default function Projects() {
         </div>
         <form key={`${type}:${[...query.entries()].filter(([name]) => name !== 'page').join('|')}`}
           onSubmit={applyFilters} className="mb-5 flex flex-wrap items-end gap-3">
-          <label className="text-sm">Search
+          <label className="min-w-0 max-w-full text-sm">Search
             <input name="search" type="search" defaultValue={params.get('search') ?? ''}
-              className="mt-1 block rounded border border-gray-400 p-2" />
+              className="mt-1 block max-w-full rounded border border-gray-400 p-2" />
           </label>
-          <label className="text-sm">Year
+          <label className="min-w-0 max-w-full text-sm">Year
             <input name="year" type="number" min="1" max="9999" defaultValue={params.get('year') ?? ''}
               className="mt-1 block w-24 rounded border border-gray-400 p-2" />
           </label>
-          <label className="text-sm">SDG
-            <select name="sdg" defaultValue={params.get('sdg') ?? ''} className="mt-1 block rounded border border-gray-400 p-2">
+          <label className="min-w-0 max-w-full text-sm">SDG
+            <select name="sdg" defaultValue={params.get('sdg') ?? ''} className="mt-1 block max-w-full rounded border border-gray-400 p-2">
               <option value="">All goals</option>
               {Array.from({ length: 17 }, (_, index) => <option key={index} value={index + 1}>SDG {index + 1}</option>)}
             </select>
           </label>
-          <label className="text-sm">{isPublication ? 'Type' : 'Status'}
+          <label className="min-w-0 max-w-full text-sm">{isPublication ? 'Type' : 'Status'}
             <select name={isPublication ? 'type' : 'status'}
               defaultValue={params.get(isPublication ? 'type' : 'status') ?? ''}
-              className="mt-1 block rounded border border-gray-400 p-2">
+              className="mt-1 block max-w-full rounded border border-gray-400 p-2">
               <option value="">All</option>
               {Object.entries(isPublication ? publicationTypes : { ongoing: 'Ongoing', completed: 'Completed' })
                 .map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -81,27 +83,21 @@ export default function Projects() {
         </form>
         <CatalogResults key={`${type}?${queryString}`} type={type} query={queryString}
           page={Number(params.get('page') || 1)} goToPage={goToPage} onSelect={setRecord} />
-        {record && <RecordDetail record={record} onClose={() => setRecord(null)} />}
+        {record && <RecordDetail selection={record} onClose={() => setRecord(null)} />}
       </div>
-    </main>
+    </div>
   )
 }
 
 function CatalogResults({ type, query, page, goToPage, onSelect }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    let active = true
-    fetchImpactPage(type, query)
-      .then(result => { if (active) setData(result) })
-      .catch(failure => { if (active) setError(failure.message) })
-    return () => { active = false }
-  }, [type, query, attempt])
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ['catalogue', type, query],
+    queryFn: () => fetchImpactPage(type, query),
+  })
 
   if (error) return <div role="alert" className="rounded bg-red-50 p-4 text-red-800">
-    <p>{error}</p>
-    <button className="mt-2 underline" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Try again</button>
+    <p>{error.message}</p>
+    <button className="mt-2 underline" disabled={isFetching} onClick={() => refetch()}>Try again</button>
   </div>
   if (!data) return <p role="status">Loading records...</p>
   if (!data.results.length) return <p>No published records match these filters.</p>
@@ -128,7 +124,7 @@ function CatalogResults({ type, query, page, goToPage, onSelect }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <button disabled={!data.previous} onClick={() => goToPage(page - 1)} className="rounded border px-3 py-1 disabled:opacity-50">Previous</button>
         <span>Page {page}</span>
         <button disabled={!data.next} onClick={() => goToPage(page + 1)} className="rounded border px-3 py-1 disabled:opacity-50">Next</button>

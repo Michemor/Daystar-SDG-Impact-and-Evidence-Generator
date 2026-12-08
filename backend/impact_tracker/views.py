@@ -1,6 +1,7 @@
 from rest_framework import viewsets, status, permissions
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from django.contrib.contenttypes.models import ContentType
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -24,6 +25,8 @@ from .serializers import (
     PublicProjectSerializer,
     PublicPublicationSerializer,
     PublicResearcherSerializer,
+    CatalogProjectSerializer,
+    CatalogPublicationSerializer,
 )
 
 
@@ -41,7 +44,26 @@ class PublishedViewSet(viewsets.ModelViewSet):
         return self.serializer_class
 
 
+class ImpactPagination(PageNumberPagination):
+    def get_page_size(self, request):
+        if not request.user.is_staff:
+            view = request.query_params.get("view")
+            if view == "recent":
+                return 5
+            if view == "catalogue":
+                return 20
+        return super().get_page_size(request)
+
+
 class ImpactViewSet(PublishedViewSet):
+    pagination_class = ImpactPagination
+
+    def get_serializer_class(self):
+        if (self.action == "list" and not self.request.user.is_staff
+                and self.request.query_params.get("view") in ("catalogue", "recent")):
+            return self.catalog_serializer_class
+        return super().get_serializer_class()
+
     def get_queryset(self):
         queryset = super().get_queryset()
         if self.request.method in permissions.SAFE_METHODS:
@@ -69,6 +91,7 @@ class ProjectViewSet(ImpactViewSet):
     queryset = Project.objects.select_related("department", "principal_investigator").order_by("-created_at", "-pk")
     serializer_class = ProjectSerializer
     public_serializer_class = PublicProjectSerializer
+    catalog_serializer_class = CatalogProjectSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ["title", "abstract", "principal_investigator__first_name", "principal_investigator__last_name"]
     filterset_fields = ["department", "status", "year"]
@@ -77,6 +100,7 @@ class PublicationViewSet(ImpactViewSet):
     queryset = Publication.objects.select_related("department").prefetch_related("authors").order_by("-created_at", "-pk")
     serializer_class = PublicationSerializer
     public_serializer_class = PublicPublicationSerializer
+    catalog_serializer_class = CatalogPublicationSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
     search_fields = ["title", "abstract", "doi", "journal_name", "raw_metadata__authors"]
     filterset_fields = ["department", "type", "year"]

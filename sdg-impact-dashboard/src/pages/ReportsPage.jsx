@@ -1,20 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import ExportButtons from '../components/ExportButtons'
-import { fetchDashboardSummary } from '../services/apiClient'
+import { dashboardSummaryQuery } from '../services/dashboardQueries'
 
 export default function ReportsPage({ analysis = false }) {
-  const [summary, setSummary] = useState(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    fetchDashboardSummary()
-      .then(data => { if (active) setSummary(data) })
-      .catch(failure => { if (active) setError(failure.message) })
-    return () => { active = false }
-  }, [attempt])
+  const { data: summary, error, refetch, isFetching } = useQuery(dashboardSummaryQuery)
 
   const totals = summary && {
     projects: summary.total_projects,
@@ -30,8 +20,8 @@ export default function ReportsPage({ analysis = false }) {
   })) ?? []
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <div className="rounded-xl bg-white p-6 shadow-sm">
+    <div className="mx-auto max-w-6xl py-3 sm:py-6">
+      <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-blue-700">{analysis ? 'SDG Analysis' : 'SDG Impact Reports'}</h1>
@@ -41,8 +31,8 @@ export default function ReportsPage({ analysis = false }) {
         </header>
         {error ? (
           <div role="alert" className="rounded bg-red-50 p-4 text-red-800">
-            <p>{error}</p>
-            <button className="mt-2 underline" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Try again</button>
+            <p>{error.message}</p>
+            <button className="mt-2 underline" disabled={isFetching} onClick={() => refetch()}>Try again</button>
           </div>
         ) : !summary ? (
           <p role="status">Loading SDG data...</p>
@@ -74,6 +64,6 @@ export default function ReportsPage({ analysis = false }) {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

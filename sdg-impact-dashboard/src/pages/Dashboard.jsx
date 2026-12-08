@@ -1,35 +1,31 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import TopNavigation from '../components/TopNavigation'
 import SideMenu from '../components/SideMenu'
 import FloatingActionButton from '../components/FloatingActionButton'
 
 export default function Dashboard() {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-
-  const toggleSidebar = () => {
-    setSidebarOpen(!sidebarOpen)
-  }
+  const [sidebarLocation, setSidebarLocation] = useState(null)
+  const [desktopExpanded, setDesktopExpanded] = useState(null)
+  const location = useLocation()
+  const sidebarOpen = sidebarLocation === location.key
+  const showAddEntry = location.pathname.replace(/[/]+$/, '') !== '/add-entry'
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200">
-      <TopNavigation onToggleSidebar={toggleSidebar} />
-      <SideMenu open={sidebarOpen} />
-      <main 
-        className={`transition-all duration-300 pt-4 ${
-          sidebarOpen ? 'ml-60' : 'ml-[72px]'
-        }`}
-      >
+      <TopNavigation sidebarOpen={sidebarOpen} desktopExpanded={desktopExpanded}
+        onToggleDesktop={() => setDesktopExpanded(expanded => !(expanded ?? window.matchMedia('(min-width: 80rem)').matches))}
+        onToggleSidebar={() => setSidebarLocation(sidebarOpen ? null : location.key)} />
+      <SideMenu open={sidebarOpen} desktopExpanded={desktopExpanded} onNavigate={() => setSidebarLocation(null)} />
+      <main className={`min-w-0 pb-24 pt-2 ${desktopExpanded === true ? 'lg:ml-60' :
+        desktopExpanded === false ? 'lg:ml-[72px]' : 'lg:ml-[72px] xl:ml-60'}`}>
         <div className="max-w-7xl mx-auto px-4">
           <Outlet />
         </div>
       </main>
       
       {/* Floating Action Button for adding new entries */}
-      <FloatingActionButton 
-        navigateTo="/add-entry"
-        label="Add New Entry"
-      />
+      {showAddEntry && <FloatingActionButton label="Add New Entry" />}
     </div>
   )
 }

@@ -124,8 +124,20 @@ DATABASES = {
 DATABASE_URL = os.environ.get("DATABASE_URL")
 if DATABASE_URL:
     DATABASES["default"] = dj_database_url.parse(DATABASE_URL, conn_max_age=600)
+    if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+        DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 5)
 if ON_RENDER and DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
     raise ImproperlyConfigured("Set DATABASE_URL to the Render PostgreSQL internal URL.")
+
+DASHBOARD_CACHE_URL = os.environ.get("DASHBOARD_CACHE_URL")
+if DASHBOARD_CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": DASHBOARD_CACHE_URL,
+        },
+    }
+
 
 
 # Password validation

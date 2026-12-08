@@ -126,8 +126,8 @@ export default function AddEntryPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-6 px-4">
-      <div className="bg-white rounded-xl shadow-sm p-6">
+    <div className="mx-auto max-w-4xl py-3 sm:py-6">
+      <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         {/* Header */}
         <div className="flex items-center gap-3 mb-2">
           <Target className="w-8 h-8 text-blue-600" />
@@ -207,7 +207,7 @@ export default function AddEntryPage() {
               <Target className="w-4 h-4" />
               Activity Type <span className="text-red-500">*</span>
             </label>
-            <div className="flex gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <label className={`flex-1 flex items-center justify-center gap-2 p-4 border-2 rounded-lg cursor-pointer transition-all ${
                 form.activity_type === 'project' 
                   ? 'border-blue-500 bg-blue-50 text-blue-700' 
@@ -317,7 +317,7 @@ export default function AddEntryPage() {
         {/* Classification Results */}
         {status === 'classified' && classificationResult && (
           <div className="mt-8 border-t pt-6">
-            <div className="flex items-center justify-between mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
                 <Target className="w-6 h-6 text-green-600" />
                 Suggested SDGs
@@ -339,11 +339,11 @@ export default function AddEntryPage() {
                   className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-5 border border-blue-100"
                 >
                   {/* SDG Header */}
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl shadow-md">
+                  <div className="mb-4 flex flex-wrap items-start gap-3">
+                    <div className="h-12 w-12 shrink-0 rounded-xl sm:h-16 sm:w-16 bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl shadow-md">
                       {impact.sdg_goal_detail?.number || impact.sdg_goal}
                     </div>
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1 basis-32 wrap-anywhere">
                       <h3 className="text-lg font-semibold text-gray-800">
                         SDG {impact.sdg_goal_detail?.number || impact.sdg_goal}: {impact.sdg_goal_detail?.name || `Goal ${impact.sdg_goal}`}
                       </h3>
@@ -398,7 +398,7 @@ export default function AddEntryPage() {
               <h3 className="font-semibold text-gray-800 mb-3">Do you agree with this classification?</h3>
               
               {userAgreed === null ? (
-                <div className="flex gap-4">
+                <div className="flex flex-col gap-3 sm:flex-row">
                   <button
                     onClick={handleAgree}
                     className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors"
@@ -441,7 +441,7 @@ export default function AddEntryPage() {
 
             {/* Final Submit / Reset Buttons */}
             {userAgreed !== null && (
-              <div className="mt-6 flex gap-4">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <button
                   onClick={handleSubmitFinal}
                   disabled={status === 'submitting'}

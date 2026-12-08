@@ -64,6 +64,10 @@ Sign in at `http://127.0.0.1:8000/admin/`. In **Publications**, filter for unpub
 
 The public dashboard and exports count published records. Keyword scores indicate textual matches. Records display whether a tag is suggested or staff reviewed.
 
+## Dashboard performance
+
+The overview requests five recent records of each type. The public catalogue returns 20 records per page and loads full descriptions and classification details when a record is opened. The API caches the dashboard summary for up to 60 seconds. Configure the same `DASHBOARD_CACHE_URL` (a Redis URL) for API workers and import jobs to share cache entries and invalidate them immediately after a committed change. With the default in-memory cache, invalidation applies within the writing process, and other processes refresh when their entries expire.
+
 ## Build and checks
 
 Run Django's tests from `backend/` with a development or dedicated test database connection:

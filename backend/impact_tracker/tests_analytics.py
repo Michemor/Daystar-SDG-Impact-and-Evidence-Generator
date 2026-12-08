@@ -1,4 +1,5 @@
-from django.test import TestCase
+from django.db import transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 from impact_tracker.models import Project, Publication, Department, SDG, SDGClassification
@@ -71,3 +72,22 @@ class AnalyticsViewTest(TestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]['name'], "Computer Science")
         self.assertEqual(response.data[0]['project_count'], 2)
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                                      "LOCATION": "dashboard-summary-test"}})
+class DashboardSummaryCacheTest(TransactionTestCase):
+    def test_committed_publication_changes_invalidate_the_cached_summary(self):
+        list_url = reverse("analytics-overall")
+        draft = Publication.objects.create(title="Draft", is_published=False)
+        self.assertEqual(self.client.get(list_url).json()["total_publications"], 0)
+        with self.assertNumQueries(0):
+            self.assertEqual(self.client.get(list_url).json()["total_publications"], 0)
+
+        with transaction.atomic():
+            draft.is_published = True
+            draft.save(update_fields=["is_published"])
+
+        self.assertEqual(self.client.get(list_url).json()["total_publications"], 1)
+        draft.delete()
+        self.assertEqual(self.client.get(list_url).json()["total_publications"], 0)

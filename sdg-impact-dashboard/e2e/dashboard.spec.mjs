@@ -9,13 +9,23 @@ test('an older API response shows a visible startup error', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
+test('overview shows statistics when the recent publications request fails', async ({ page }) => {
+  await page.route('**/api/publications/?view=recent', route => route.fulfill({
+    status: 503,
+    json: { detail: 'Publications are temporarily unavailable.' },
+  }))
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Top SDGs by publications' })).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('Recent publications could not be loaded.')
+})
+
 test('guest browsing, sign-up, moderation and downloads', async ({ page, browser }) => {
   const title = 'Clean water browser test project'
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'SDG Impact Dashboard', exact: true })).toBeVisible()
   await page.goto('/reports')
   await expect(page.getByRole('link', { name: 'Sign in to export reports' })).toBeVisible()
-  await page.goto('/add-entry')
+  await page.getByRole('button', { name: 'Add New Entry' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await page.getByRole('link', { name: 'Create an account' }).click()
   await page.getByLabel('Username', { exact: true }).fill('browser-contributor')
@@ -58,5 +68,24 @@ test('guest browsing, sign-up, moderation and downloads', async ({ page, browser
     await page.getByRole('button', { name: `Export ${format}` }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${format.toLowerCase()}$`))
+  }
+})
+
+test('dashboard navigation fits phone, tablet and desktop widths', async ({ page }) => {
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Top SDGs by publications' })).toBeVisible()
+    const navigation = page.getByRole('navigation', { name: 'Dashboard' })
+    if (width < 1024) {
+      await expect(navigation).toBeHidden()
+      await page.getByRole('button', { name: 'Toggle sidebar', exact: true }).click()
+    }
+    await expect(navigation).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add New Entry' })).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await navigation.getByRole('button', { name: 'Projects and Publications' }).click()
+    await expect(page.getByRole('heading', { name: 'Projects and Publications' })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
 })

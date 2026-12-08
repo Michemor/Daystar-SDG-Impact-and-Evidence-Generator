@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from rest_framework import serializers
 from .models import Department, Researcher, Project, Publication, Activity, SDG, SDGClassification, Evidence
 
@@ -71,15 +73,36 @@ class PublicClassificationSerializer(serializers.ModelSerializer):
         fields = ("sdg", "sdg_name", "confidence_score", "is_validated", "evidence")
 
 
+class PublicImpactListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        records = list(data)
+        self.classifications_by_object = defaultdict(list)
+        if records:
+            classifications = SDGClassification.objects.filter(
+                content_type__app_label=self.child.Meta.model._meta.app_label,
+                content_type__model=self.child.Meta.model._meta.model_name,
+                object_id__in=[record.pk for record in records],
+            ).select_related("sdg")
+            for classification in classifications:
+                self.classifications_by_object[classification.object_id].append(classification)
+        return super().to_representation(records)
+
+
 class PublicImpactSerializer(serializers.ModelSerializer):
+    classification_serializer_class = PublicClassificationSerializer
     sdg_classifications = serializers.SerializerMethodField()
     department_name = serializers.CharField(source="department.name", read_only=True, default=None)
 
     def get_sdg_classifications(self, obj):
-        classifications = SDGClassification.objects.filter(
-            content_type__model=obj._meta.model_name, object_id=obj.pk,
-        ).select_related("sdg")
-        return PublicClassificationSerializer(classifications, many=True).data
+        if isinstance(self.parent, PublicImpactListSerializer):
+            classifications = self.parent.classifications_by_object.get(obj.pk, ())
+        else:
+            classifications = SDGClassification.objects.filter(
+                content_type__app_label=obj._meta.app_label,
+                content_type__model=obj._meta.model_name,
+                object_id=obj.pk,
+            ).select_related("sdg")
+        return self.classification_serializer_class(classifications, many=True).data
 
 
 class PublicProjectSerializer(PublicImpactSerializer):
@@ -87,6 +110,7 @@ class PublicProjectSerializer(PublicImpactSerializer):
 
     class Meta:
         model = Project
+        list_serializer_class = PublicImpactListSerializer
         fields = (
             "id", "title", "abstract", "date", "year", "url", "created_at",
             "status", "department_name", "lead_author_name", "sdg_classifications",
@@ -102,7 +126,28 @@ class PublicPublicationSerializer(PublicImpactSerializer):
 
     class Meta:
         model = Publication
+        list_serializer_class = PublicImpactListSerializer
         fields = (
             "id", "title", "abstract", "date", "year", "url", "created_at",
             "type", "doi", "journal_name", "department_name", "lead_author_name", "sdg_classifications",
         )
+
+
+class CatalogClassificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SDGClassification
+        fields = ("sdg",)
+
+
+class CatalogProjectSerializer(PublicProjectSerializer):
+    classification_serializer_class = CatalogClassificationSerializer
+
+    class Meta(PublicProjectSerializer.Meta):
+        fields = ("id", "title", "date", "year", "created_at", "status", "lead_author_name", "sdg_classifications")
+
+
+class CatalogPublicationSerializer(PublicPublicationSerializer):
+    classification_serializer_class = CatalogClassificationSerializer
+
+    class Meta(PublicPublicationSerializer.Meta):
+        fields = ("id", "title", "year", "type", "lead_author_name", "sdg_classifications")

@@ -29,14 +29,14 @@ export default function Login({ signup = false }) {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200">
+        <div className="min-h-screen flex items-center justify-center px-4 py-6 bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden transform transition-all hover:scale-[1.01]">
-                <div className="bg-blue-600 px-8 py-6">
+                <div className="bg-blue-600 px-5 py-6 sm:px-8">
                     <h2 className="text-3xl font-bold text-white text-center">Daystar SDG Impact</h2>
-                    <p className="text-blue-100 text-center mt-2">{signup ? 'Create an account' : 'Sign in to submit entries and export reports'}</p>
+                    <p className="text-blue-100 text-center mt-2">{signup ? 'Create an account' : from.pathname === '/add-entry' ? 'Sign in to add an entry' : 'Sign in to submit entries and export reports'}</p>
                 </div>
 
-                <form onSubmit={handleSubmit} className="px-8 py-10 space-y-6">
+                <form onSubmit={handleSubmit} className="px-5 py-6 sm:px-8 sm:py-10 space-y-6">
                     {error && (
                         <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm border border-red-100 animate-pulse">
                             {error}

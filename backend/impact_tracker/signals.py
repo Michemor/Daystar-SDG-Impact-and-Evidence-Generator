@@ -5,7 +5,8 @@ from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from services.classifier import classifier
-from .models import Activity, Project, Publication, SDG, SDGClassification
+from .dashboard_cache import invalidate_summary
+from .models import Activity, Department, Project, Publication, Researcher, SDG, SDGClassification
 
 logger = logging.getLogger("sdg.classifier")
 
@@ -46,3 +47,22 @@ def remove_entity_tags(sender, instance, **kwargs):
     SDGClassification.objects.filter(
         content_type=ContentType.objects.get_for_model(sender), object_id=instance.pk,
     ).delete()
+
+
+@receiver(post_save, sender=Project)
+@receiver(post_save, sender=Publication)
+@receiver(post_save, sender=Activity)
+@receiver(post_save, sender=Department)
+@receiver(post_save, sender=Researcher)
+@receiver(post_save, sender=SDG)
+@receiver(post_save, sender=SDGClassification)
+@receiver(post_delete, sender=Project)
+@receiver(post_delete, sender=Publication)
+@receiver(post_delete, sender=Activity)
+@receiver(post_delete, sender=Department)
+@receiver(post_delete, sender=Researcher)
+@receiver(post_delete, sender=SDG)
+@receiver(post_delete, sender=SDGClassification)
+def clear_dashboard_summary(sender, using, raw=False, **kwargs):
+    if not raw:
+        invalidate_summary(using)

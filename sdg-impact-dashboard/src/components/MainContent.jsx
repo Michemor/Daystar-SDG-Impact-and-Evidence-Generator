@@ -1,42 +1,34 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import OverviewClassificationCharts from './OverviewClassificationCharts'
 import RecentProjectsTable from './RecentProjectsTable'
-import { fetchDashboardSummary, fetchImpactPage } from '../services/apiClient'
+import { dashboardSummaryQuery, recentImpactQuery } from '../services/dashboardQueries'
+
+const ProjectGrowthChart = lazy(() => import('./ProjectGrowthChart'))
 
 export default function MainContent() {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    Promise.all([fetchDashboardSummary(), fetchImpactPage('project'), fetchImpactPage('publication')])
-      .then(([summary, projects, publications]) => {
-        if (active) setData({ summary, projects: projects.results, publications: publications.results })
-      })
-      .catch(failure => { if (active) setError(failure.message) })
-    return () => { active = false }
-  }, [attempt])
+  const summary = useQuery(dashboardSummaryQuery)
+  const projects = useQuery(recentImpactQuery('project'))
+  const publications = useQuery(recentImpactQuery('publication'))
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6">
-      <div className="rounded-xl bg-white p-6 shadow-sm">
+    <div className="mx-auto max-w-6xl py-3 sm:py-6">
+      <div className="rounded-xl bg-white p-4 shadow-sm sm:p-6">
         <h1 className="text-3xl font-bold text-blue-600">SDG Impact Dashboard</h1>
         <p className="mt-2 text-gray-600">Explore published research and projects by Sustainable Development Goal.</p>
-        {error ? (
-          <div role="alert" className="mt-6 rounded-lg bg-red-50 p-4 text-red-800">
-            <p>Dashboard data could not be loaded. {error}</p>
-            <button className="mt-2 underline" onClick={() => { setError(''); setAttempt(attempt + 1) }}>Try again</button>
-          </div>
-        ) : !data ? (
-          <OverviewLoader />
-        ) : (
-          <DashboardMetrics {...data} />
+        {summary.data ? <DashboardMetrics summary={summary.data} /> :
+          summary.isError ? <SectionError label="Dashboard data could not be loaded." query={summary} /> :
+            <OverviewLoader />}
+        <RecentPublications query={publications} />
+        {summary.data?.project_growth.length > 0 && (
+          <Suspense fallback={<p role="status" className="my-4">Loading project chart...</p>}>
+            <ProjectGrowthChart growth={summary.data.project_growth} />
+          </Suspense>
         )}
+        <RecentProjects query={projects} />
       </div>
-    </main>
+    </div>
   )
 }
 
@@ -70,7 +62,7 @@ function OverviewLoader() {
   )
 }
 
-function DashboardMetrics({ summary, projects, publications }) {
+function DashboardMetrics({ summary }) {
   const metrics = [
     ['Projects', summary.total_projects],
     ['Publications', summary.total_publications],
@@ -89,57 +81,60 @@ function DashboardMetrics({ summary, projects, publications }) {
         ))}
       </dl>
       <OverviewClassificationCharts summary={summary} />
-      <section className="mb-6 rounded-xl border border-gray-200 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-gray-900">Recent publications</h2>
-          <Link to="/projects?tab=publications" className="text-blue-700 underline">Browse publications</Link>
-        </div>
-        {publications.length ? (
-          <ul className="mt-2 divide-y divide-gray-200">
-            {publications.slice(0, 5).map(publication => (
-              <li key={publication.id} className="py-3">
-                <h3 className="font-medium text-gray-900">{publication.title}</h3>
-                <p className="mt-1 text-sm text-gray-600">
-                  {[publication.lead_author_name, publication.year].filter(Boolean).join(' · ')}
-                </p>
-                <p className="mt-1 text-sm text-blue-800">
-                  {publication.sdgs.map(goal => goal.code).join(', ') || 'No SDG tags recorded'}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-gray-600">No published articles are available yet.</p>
-        )}
-      </section>
-      {summary.project_growth.length > 0 && (
-        <section className="rounded-xl border border-gray-200 p-5">
-          <h2 className="font-semibold text-gray-900">Projects by recorded year</h2>
-          <div role="img" aria-label="Project counts by recorded year" className="mt-4 min-w-0">
-            <ResponsiveContainer width="100%" height={250}>
-              <AreaChart data={summary.project_growth}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="year" />
-                <YAxis allowDecimals={false} />
-                <Tooltip />
-                <Area dataKey="projects" name="Projects" stroke="#2563eb" fill="#dbeafe" dot />
-              </AreaChart>
-            </ResponsiveContainer>
-            <ul className="sr-only">
-              {summary.project_growth.map(({ year, projects }) => <li key={year}>{year}: {projects} projects</li>)}
-            </ul>
-          </div>
-        </section>
-      )}
-      {projects.length > 0 && (
-        <section className="mt-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Recent projects</h2>
-            <Link to="/projects" className="text-blue-700 underline">Browse projects</Link>
-          </div>
-          <RecentProjectsTable activities={projects} />
-        </section>
-      )}
     </>
+  )
+}
+
+function SectionError({ label, query }) {
+  return (
+    <div role="alert" className="my-4 rounded-lg bg-red-50 p-4 text-red-800">
+      <p>{label} {query.error.message}</p>
+      <button type="button" className="mt-2 underline" disabled={query.isFetching}
+        onClick={() => query.refetch()}>Try again</button>
+    </div>
+  )
+}
+
+function RecentPublications({ query }) {
+  return (
+    <section className="mb-6 rounded-xl border border-gray-200 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-gray-900">Recent publications</h2>
+        <Link to="/projects?tab=publications" className="text-blue-700 underline">Browse publications</Link>
+      </div>
+      {query.isError ? <SectionError label="Recent publications could not be loaded." query={query} /> :
+        !query.data ? <p role="status" className="mt-3 text-sm text-gray-600">Loading recent publications...</p> :
+          query.data.results.length ? (
+            <ul className="mt-2 divide-y divide-gray-200">
+              {query.data.results.map(publication => (
+                <li key={publication.id} className="py-3">
+                  <h3 className="font-medium text-gray-900">{publication.title}</h3>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {[publication.lead_author_name, publication.year].filter(Boolean).join(' · ')}
+                  </p>
+                  <p className="mt-1 text-sm text-blue-800">
+                    {publication.sdgs.map(goal => goal.code).join(', ') || 'No SDG tags recorded'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-gray-600">No published articles are available yet.</p>
+          )}
+    </section>
+  )
+}
+
+function RecentProjects({ query }) {
+  return (
+    <section className="mt-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Recent projects</h2>
+        <Link to="/projects" className="text-blue-700 underline">Browse projects</Link>
+      </div>
+      {query.isError ? <SectionError label="Recent projects could not be loaded." query={query} /> :
+        query.data ? <RecentProjectsTable activities={query.data.results} /> :
+          <p role="status" className="text-sm text-gray-600">Loading recent projects...</p>}
+    </section>
   )
 }
